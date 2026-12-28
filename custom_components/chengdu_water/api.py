@@ -31,6 +31,7 @@ USER_AGENT = (
 )
 
 DEFAULT_MAX_ATTEMPTS = 10
+RETRY_DELAY_SECONDS = 5
 DETAIL_TITLE = "客户近一年水费缴费及欠费明细"
 
 # Baidu AI OCR (free tier: 通用文字识别标准版, 1000 calls / month for
@@ -391,28 +392,36 @@ class WaterBillClient:
                 _LOGGER.debug(
                     "OCR found no valid CAPTCHA code (attempt %s)", attempt + 1
                 )
-                continue
-
-            for code in candidates:
-                query_resp = session.get(
-                    f"{BASE_URL}/htm/getdbsign_{random.random():.6f}.html",
-                    params={
-                        "method": "getwaterbillsign",
-                        "kh": user_number,
-                        "yzm": code,
-                    },
-                    timeout=40,
-                )
-                parts = query_resp.text.split("w|f")
-                if parts and parts[0] == "1" and len(parts) >= 8:
-                    _LOGGER.debug(
-                        "Water bill query succeeded on attempt %s", attempt + 1
+            else:
+                for code in candidates:
+                    query_resp = session.get(
+                        f"{BASE_URL}/htm/getdbsign_{random.random():.6f}.html",
+                        params={
+                            "method": "getwaterbillsign",
+                            "kh": user_number,
+                            "yzm": code,
+                        },
+                        timeout=40,
                     )
-                    return parse_response(parts)
-                message = parts[1] if len(parts) > 1 else query_resp.text[:100]
-                if "验证码" in message:
-                    continue  # wrong CAPTCHA -> try next candidate / image
-                raise WaterBillQueryError(message)
-            time.sleep(0.2)
+                    parts = query_resp.text.split("w|f")
+                    if parts and parts[0] == "1" and len(parts) >= 8:
+                        _LOGGER.debug(
+                            "Water bill query succeeded on attempt %s", attempt + 1
+                        )
+                        return parse_response(parts)
+                    message = (
+                        parts[1] if len(parts) > 1 else query_resp.text[:100]
+                    )
+                    if "验证码" in message:
+                        continue  # wrong CAPTCHA -> try next candidate / image
+                    raise WaterBillQueryError(message)
+
+            if attempt < self._max_attempts - 1:
+                _LOGGER.debug(
+                    "Waiting %s seconds before retry attempt %s",
+                    RETRY_DELAY_SECONDS,
+                    attempt + 2,
+                )
+                time.sleep(RETRY_DELAY_SECONDS)
 
         raise WaterBillCaptchaError("验证码识别失败，请稍后重试")

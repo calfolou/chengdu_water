@@ -55,7 +55,7 @@ class ChengduWaterEntity(CoordinatorEntity[ChengduWaterCoordinator], SensorEntit
             name=f"成都自来水 {coordinator.user_number}",
             manufacturer="成都市自来水有限责任公司",
             model="水费查询",
-            configuration_url="https://www.cdwater.com.cn/htm/waterbill.html",
+            configuration_url="https://weixin.cdwater.com.cn/cloud-pc/index.html#/",
         )
 
     @property

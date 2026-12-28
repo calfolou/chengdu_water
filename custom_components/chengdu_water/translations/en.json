@@ -3,40 +3,39 @@
     "step": {
       "user": {
         "title": "Chengdu Water",
-        "description": "Enter the 9-digit customer number and your free Baidu AI OCR API Key / Secret Key (used to recognise the query CAPTCHA automatically).\nCreate an application at https://console.bce.baidu.com/ai/#/ai/ocr/overview/index and copy the API Key and Secret Key from the application list.",
-        "data": {
-          "user_number": "Customer number",
-          "ocr_api_key": "Baidu OCR API Key",
-          "ocr_secret_key": "Baidu OCR Secret Key"
-        }
+        "description": "Scan the WeChat QR code to sign in to the Chengdu Water query platform.",
+        "data": {}
+      },
+      "qr": {
+        "title": "WeChat QR authorization",
+        "description": "Scan the QR code below with WeChat:\n\n![Chengdu Water login QR code]({qr_code_url})\n\nAfter confirming the sign-in on your phone, select \"I have finished scanning\".",
+        "data": {}
       }
     },
     "error": {
-      "invalid_user_number": "The customer number must be 9 digits.",
-      "invalid_ocr_credentials": "Please enter both the Baidu OCR API Key and Secret Key.",
-      "ocr_failed": "Baidu OCR request failed. Check the API Key/Secret Key and your free quota.",
-      "captcha_failed": "CAPTCHA recognition failed, please try again later.",
-      "query_failed": "Query failed, please verify the customer number.",
-      "cannot_connect": "Unable to reach the water bill service, please try again later."
+      "qr_create_failed": "Could not create a QR login session.",
+      "qr_poll_failed": "Could not check the QR login status.",
+      "qr_incomplete": "The authorization did not return complete login information.",
+      "qr_waiting": "Waiting for WeChat authorization.",
+      "qr_scanned": "QR code scanned. Confirm authorization on your phone.",
+      "qr_expired": "The QR code expired. Add the integration again.",
+      "not_bound": "No water customer is bound to this WeChat account.",
+      "cannot_connect": "Unable to reach the water bill service."
     },
     "abort": {
-      "already_configured": "This customer number is already configured."
+      "already_configured": "This WeChat account is already configured.",
+      "qr_create_failed": "Could not create a QR login session: {error}"
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Chengdu Water options",
-        "description": "Configure the polling interval and Baidu OCR credentials.",
+        "description": "Configure the polling interval.",
         "data": {
-          "scan_interval_hours": "Polling interval (hours)",
-          "ocr_api_key": "Baidu OCR API Key",
-          "ocr_secret_key": "Baidu OCR Secret Key"
+          "scan_interval_hours": "Polling interval (hours)"
         }
       }
-    },
-    "error": {
-      "invalid_ocr_credentials": "Please enter both the Baidu OCR API Key and Secret Key."
     }
   }
 }

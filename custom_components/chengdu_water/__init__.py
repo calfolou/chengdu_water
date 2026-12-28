@@ -3,12 +3,10 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
-
 from .const import (
-    CONF_OCR_API_KEY,
-    CONF_OCR_SECRET_KEY,
     CONF_SCAN_INTERVAL_HOURS,
-    CONF_USER_NUMBER,
+    CONF_OPENID,
+    CONF_UTOKEN,
     DEFAULT_SCAN_INTERVAL_HOURS,
 )
 from .coordinator import ChengduWaterConfigEntry, ChengduWaterCoordinator
@@ -20,11 +18,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ChengduWaterConfigEntry
 ) -> bool:
     """Set up Chengdu Water from a config entry."""
-    ocr_api_key = str(entry.data.get(CONF_OCR_API_KEY, "")).strip()
-    ocr_secret_key = str(entry.data.get(CONF_OCR_SECRET_KEY, "")).strip()
-    if not ocr_api_key or not ocr_secret_key:
+    openid = str(entry.data.get(CONF_OPENID, "")).strip()
+    utoken = str(entry.data.get(CONF_UTOKEN, "")).strip()
+    if not openid or not utoken:
         raise ConfigEntryNotReady(
-            "缺少百度 OCR API Key/Secret Key，请在集成选项中填写后重试"
+            "缺少微信授权信息，请删除并重新添加集成完成扫码登录"
         )
 
     scan_interval = entry.options.get(
@@ -33,9 +31,9 @@ async def async_setup_entry(
     coordinator = ChengduWaterCoordinator(
         hass,
         entry,
-        entry.data[CONF_USER_NUMBER],
-        ocr_api_key,
-        ocr_secret_key,
+        openid,
+        utoken,
+        str(entry.data.get("customer_code", "")),
         scan_interval,
     )
     await coordinator.async_config_entry_first_refresh()

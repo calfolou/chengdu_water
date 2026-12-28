@@ -11,17 +11,14 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 
 from .api import (
-    WaterBillCaptchaError,
-    WaterBillClient,
+    ChengduWaterClient,
+    WaterBillAuthError,
     WaterBillError,
-    WaterBillOcrError,
-    WaterBillQueryError,
 )
 from .const import (
-    CONF_OCR_API_KEY,
-    CONF_OCR_SECRET_KEY,
+    CONF_OPENID,
     CONF_SCAN_INTERVAL_HOURS,
-    CONF_USER_NUMBER,
+    CONF_UTOKEN,
     DEFAULT_SCAN_INTERVAL_HOURS,
     DOMAIN,
 )
@@ -30,64 +27,113 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle the config flow: user number + free Baidu OCR credentials."""
+    """Create an entry through WeChat QR authorization."""
 
-    VERSION = 1
+    VERSION = 2
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._session_id = ""
+        self._polling_secret = ""
+        self._qr_code_url = ""
 
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        del user_input
+        try:
+            data = await self.hass.async_add_executor_job(
+                ChengduWaterClient.create_qrcode_session
+            )
+        except WaterBillAuthError as err:
+            return self.async_abort(reason="qr_create_failed", description_placeholders={"error": str(err)})
+        except Exception as err:
+            _LOGGER.warning("Failed to create Chengdu Water QR session: %s", err)
+            return self.async_abort(reason="qr_create_failed", description_placeholders={"error": str(err)})
+
+        self._session_id = str(data.get("session_id") or "")
+        self._polling_secret = str(data.get("polling_secret") or "")
+        self._qr_code_url = str(data.get("qr_code_url") or "")
+        if not self._session_id or not self._polling_secret or not self._qr_code_url:
+            return self.async_abort(reason="qr_create_failed")
+
+        return await self.async_step_qr()
+
+    async def async_step_qr(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            user_number = str(user_input[CONF_USER_NUMBER]).strip()
-            ocr_api_key = str(user_input[CONF_OCR_API_KEY]).strip()
-            ocr_secret_key = str(user_input[CONF_OCR_SECRET_KEY]).strip()
-
-            if not (user_number.isdigit() and len(user_number) == 9):
-                errors["base"] = "invalid_user_number"
-            elif not ocr_api_key or not ocr_secret_key:
-                errors["base"] = "invalid_ocr_credentials"
+            try:
+                result = await self.hass.async_add_executor_job(
+                    ChengduWaterClient.poll_qrcode_status,
+                    self._session_id,
+                    self._polling_secret,
+                )
+            except Exception as err:
+                _LOGGER.warning("Failed to poll Chengdu Water QR status: %s", err)
+                errors["base"] = "qr_poll_failed"
             else:
-                client = WaterBillClient(ocr_api_key, ocr_secret_key)
-                try:
-                    await self.hass.async_add_executor_job(
-                        client.query, user_number
-                    )
-                except WaterBillCaptchaError:
-                    errors["base"] = "captcha_failed"
-                except WaterBillOcrError as err:
-                    _LOGGER.warning("OCR service error: %s", err)
-                    errors["base"] = "ocr_failed"
-                except WaterBillQueryError as err:
-                    _LOGGER.warning("Water bill query failed: %s", err)
-                    errors["base"] = "query_failed"
-                except WaterBillError:
-                    errors["base"] = "cannot_connect"
-                except Exception:  # noqa: BLE001
-                    _LOGGER.exception("Unexpected error validating user number")
-                    errors["base"] = "cannot_connect"
+                status = str(
+                    result.get("status")
+                    or result.get("scanStatus")
+                    or result.get("scan_state")
+                    or "waiting"
+                )
+                openid = str(result.get("openid") or result.get("openId") or result.get("wechatOpenid") or "")
+                utoken = str(result.get("token") or result.get("utoken") or "")
+
+                if status == "authorized":
+                    if not openid or not utoken:
+                        errors["base"] = "qr_incomplete"
+                    else:
+                        client = ChengduWaterClient(openid, utoken)
+                        try:
+                            customers = await self.hass.async_add_executor_job(
+                                client.get_bound_customers
+                            )
+                            if not customers:
+                                raise WaterBillAuthError(
+                                    "当前微信未绑定用水户号，请先在成水查询交费页面绑定"
+                                )
+                            customer = customers[0]
+                            customer_code = str(
+                                customer.get("cusNo")
+                                or customer.get("sCid")
+                                or customer.get("customerCode")
+                                or ""
+                            )
+                            if not customer_code:
+                                raise WaterBillAuthError("无法读取绑定的用水户号")
+                        except WaterBillAuthError as err:
+                            errors["base"] = "not_bound"
+                            _LOGGER.warning("Chengdu Water account not bound: %s", err)
+                        except Exception as err:
+                            _LOGGER.warning("Chengdu Water authorization validation failed: %s", err)
+                            errors["base"] = "cannot_connect"
+                        else:
+                            await self.async_set_unique_id(openid)
+                            self._abort_if_unique_id_configured()
+                            return self.async_create_entry(
+                                title=f"成都自来水 {customer_code}",
+                                data={
+                                    CONF_OPENID: openid,
+                                    CONF_UTOKEN: utoken,
+                                    "customer_code": customer_code,
+                                },
+                            )
+                elif status == "expired":
+                    errors["base"] = "qr_expired"
+                elif status == "scanned":
+                    errors["base"] = "qr_scanned"
                 else:
-                    await self.async_set_unique_id(user_number)
-                    self._abort_if_unique_id_configured()
-                    return self.async_create_entry(
-                        title=f"成都自来水 {user_number}",
-                        data={
-                            CONF_USER_NUMBER: user_number,
-                            CONF_OCR_API_KEY: ocr_api_key,
-                            CONF_OCR_SECRET_KEY: ocr_secret_key,
-                        },
-                    )
+                    errors["base"] = "qr_waiting"
 
         return self.async_show_form(
-            step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_USER_NUMBER): str,
-                    vol.Required(CONF_OCR_API_KEY): str,
-                    vol.Required(CONF_OCR_SECRET_KEY): str,
-                }
-            ),
+            step_id="qr",
+            data_schema=vol.Schema({}),
+            description_placeholders={"qr_code_url": self._qr_code_url},
             errors=errors,
         )
 
@@ -96,42 +142,26 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
+        del config_entry
         return ChengduWaterOptionsFlow()
 
 
 class ChengduWaterOptionsFlow(config_entries.OptionsFlow):
-    """Allow adjusting the polling interval and OCR credentials."""
+    """Allow adjusting the polling interval."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        entry = self.config_entry
-        errors: dict[str, str] = {}
-
         if user_input is not None:
-            ocr_api_key = str(user_input[CONF_OCR_API_KEY]).strip()
-            ocr_secret_key = str(user_input[CONF_OCR_SECRET_KEY]).strip()
-            if not ocr_api_key or not ocr_secret_key:
-                errors["base"] = "invalid_ocr_credentials"
-            else:
-                self.hass.config_entries.async_update_entry(
-                    entry,
-                    data={
-                        **entry.data,
-                        CONF_OCR_API_KEY: ocr_api_key,
-                        CONF_OCR_SECRET_KEY: ocr_secret_key,
-                    },
-                )
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
-                return self.async_create_entry(
-                    data={
-                        CONF_SCAN_INTERVAL_HOURS: int(
-                            user_input[CONF_SCAN_INTERVAL_HOURS]
-                        )
-                    }
-                )
+            return self.async_create_entry(
+                data={
+                    CONF_SCAN_INTERVAL_HOURS: int(
+                        user_input[CONF_SCAN_INTERVAL_HOURS]
+                    )
+                }
+            )
 
-        current_interval = entry.options.get(
+        current_interval = self.config_entry.options.get(
             CONF_SCAN_INTERVAL_HOURS, DEFAULT_SCAN_INTERVAL_HOURS
         )
         return self.async_show_form(
@@ -140,16 +170,7 @@ class ChengduWaterOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Required(
                         CONF_SCAN_INTERVAL_HOURS, default=current_interval
-                    ): vol.All(vol.Coerce(int), vol.Range(min=1, max=48)),
-                    vol.Required(
-                        CONF_OCR_API_KEY,
-                        default=entry.data.get(CONF_OCR_API_KEY, ""),
-                    ): str,
-                    vol.Required(
-                        CONF_OCR_SECRET_KEY,
-                        default=entry.data.get(CONF_OCR_SECRET_KEY, ""),
-                    ): str,
+                    ): vol.All(vol.Coerce(int), vol.Range(min=1, max=48))
                 }
             ),
-            errors=errors,
         )

@@ -3,10 +3,10 @@
   "name": "成都自来水",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://www.cdwater.com.cn/htm/waterbill.html",
+  "documentation": "https://weixin.cdwater.com.cn/cloud-pc/index.html#/",
   "issue_tracker": "",
   "iot_class": "cloud_polling",
-  "requirements": [],
-  "version": "1.1.1",
+  "requirements": ["pycryptodome==3.23.0"],
+  "version": "2.0.0",
   "homeassistant": "2025.2.0"
 }

@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "成都自来水",
+        "description": "请输入 9 位用户号，并填写百度智能云 OCR 的免费 API Key 与 Secret Key（用于自动识别查询验证码）。\n获取方式：登录 https://console.bce.baidu.com/ai/#/ai/ocr/overview/index 创建应用，在「应用列表」中复制 API Key 和 Secret Key。",
+        "data": {
+          "user_number": "用户号",
+          "ocr_api_key": "百度 OCR API Key",
+          "ocr_secret_key": "百度 OCR Secret Key"
+        }
+      }
+    },
+    "error": {
+      "invalid_user_number": "用户号必须是 9 位数字。",
+      "invalid_ocr_credentials": "请填写百度 OCR 的 API Key 和 Secret Key。",
+      "ocr_failed": "百度 OCR 服务调用失败，请检查 API Key/Secret Key 是否正确、免费额度是否用尽。",
+      "captcha_failed": "验证码自动识别失败，请稍后重试。",
+      "query_failed": "查询失败，请确认用户号是否正确。",
+      "cannot_connect": "无法连接到水费查询服务，请稍后重试。"
+    },
+    "abort": {
+      "already_configured": "该用户号已配置。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "成都自来水选项",
+        "description": "设置自动查询的间隔时间，以及百度 OCR 的 API Key / Secret Key。",
+        "data": {
+          "scan_interval_hours": "查询间隔（小时）",
+          "ocr_api_key": "百度 OCR API Key",
+          "ocr_secret_key": "百度 OCR Secret Key"
+        }
+      }
+    },
+    "error": {
+      "invalid_ocr_credentials": "请填写百度 OCR 的 API Key 和 Secret Key。"
+    }
+  }
+}

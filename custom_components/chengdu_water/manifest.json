@@ -1,0 +1,12 @@
+{
+  "domain": "chengdu_water",
+  "name": "成都自来水",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://www.cdwater.com.cn/htm/waterbill.html",
+  "issue_tracker": "",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.1.0",
+  "homeassistant": "2025.2.0"
+}

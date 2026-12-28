@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Chengdu Water",
+        "description": "Enter the 9-digit customer number and your free Baidu AI OCR API Key / Secret Key (used to recognise the query CAPTCHA automatically).\nCreate an application at https://console.bce.baidu.com/ai/#/ai/ocr/overview/index and copy the API Key and Secret Key from the application list.",
+        "data": {
+          "user_number": "Customer number",
+          "ocr_api_key": "Baidu OCR API Key",
+          "ocr_secret_key": "Baidu OCR Secret Key"
+        }
+      }
+    },
+    "error": {
+      "invalid_user_number": "The customer number must be 9 digits.",
+      "invalid_ocr_credentials": "Please enter both the Baidu OCR API Key and Secret Key.",
+      "ocr_failed": "Baidu OCR request failed. Check the API Key/Secret Key and your free quota.",
+      "captcha_failed": "CAPTCHA recognition failed, please try again later.",
+      "query_failed": "Query failed, please verify the customer number.",
+      "cannot_connect": "Unable to reach the water bill service, please try again later."
+    },
+    "abort": {
+      "already_configured": "This customer number is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Chengdu Water options",
+        "description": "Configure the polling interval and Baidu OCR credentials.",
+        "data": {
+          "scan_interval_hours": "Polling interval (hours)",
+          "ocr_api_key": "Baidu OCR API Key",
+          "ocr_secret_key": "Baidu OCR Secret Key"
+        }
+      }
+    },
+    "error": {
+      "invalid_ocr_credentials": "Please enter both the Baidu OCR API Key and Secret Key."
+    }
+  }
+}

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 import time
+import base64
 from typing import Any
 from uuid import uuid4
 
@@ -78,19 +78,35 @@ def _float(value: Any) -> float:
 def _aes_encrypt(payload: dict[str, Any]) -> str:
     cipher = AES.new(AES_KEY.encode("utf-8"), AES.MODE_ECB)
     encrypted = cipher.encrypt(pad(json.dumps(payload, ensure_ascii=False).encode("utf-8"), AES.block_size))
-    return __import__("base64").b64encode(encrypted).decode("ascii")
+    return base64.b64encode(encrypted).decode("ascii")
 
 
-def _aes_decrypt(text: str) -> dict[str, Any]:
-    try:
-        cipher = AES.new(AES_KEY.encode("utf-8"), AES.MODE_ECB)
-        if len(text) >= 20:
-            text = text[:7] + text[20:] + text[7:20]
-        raw = __import__("base64").b64decode(text)
-        decrypted = unpad(cipher.decrypt(raw), AES.block_size)
-        return json.loads(decrypted.decode("utf-8"))
-    except Exception as err:
-        raise WaterBillQueryError(f"无法解析水费接口响应: {err}") from err
+def _aes_decrypt(text: str) -> Any:
+    text = text.strip()
+    if text.startswith('"') and text.endswith('"'):
+        try:
+            text = json.loads(text)
+        except json.JSONDecodeError:
+            pass
+
+    cipher = AES.new(AES_KEY.encode("utf-8"), AES.MODE_ECB)
+    candidates = []
+    if len(text) >= 20:
+        candidates.append(text[:7] + text[20:] + text[7:20])
+    candidates.append(text)
+
+    last_error: Exception | None = None
+    for candidate in candidates:
+        try:
+            raw = base64.b64decode(candidate, validate=True)
+            decrypted = unpad(cipher.decrypt(raw), AES.block_size)
+            return json.loads(decrypted.decode("utf-8"))
+        except (ValueError, base64.binascii.Error, json.JSONDecodeError) as err:
+            last_error = err
+
+    raise WaterBillQueryError(
+        f"无法解析水费接口响应: {last_error or '未知 AES 解密错误'}"
+    )
 
 
 class ChengduWaterClient:
@@ -157,18 +173,24 @@ class ChengduWaterClient:
             data=_aes_encrypt(payload),
             timeout=30,
         )
+        text = response.text.strip()
+        try:
+            parsed = response.json()
+        except ValueError:
+            parsed = None
+
+        if response.status_code in (401, 403):
+            message = None
+            if isinstance(parsed, dict):
+                message = parsed.get("msg") or parsed.get("message")
+            raise WaterBillAuthError(message or "微信登录已失效，请重新扫码授权")
+
         response.raise_for_status()
 
-        if response.headers.get("Content-Type", "").lower().startswith("application/json"):
-            try:
-                text = response.text
-                parsed = response.json()
-                if isinstance(parsed, dict) or isinstance(parsed, list):
-                    return parsed
-            except ValueError:
-                parsed = None
-        else:
-            text = response.text
+        if isinstance(parsed, dict) or isinstance(parsed, list):
+            return parsed
+        if isinstance(parsed, str):
+            text = parsed.strip()
 
         if isinstance(text, str) and text:
             return _aes_decrypt(text)

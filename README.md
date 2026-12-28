@@ -1,3 +1,5 @@
+<img src="icon.svg" alt="成都自来水" width="56" valign="middle">
+
 # 成都自来水（Chengdu Water）Home Assistant 集成
 
 用于查询成都市自来水有限责任公司（[cdwater.com.cn](https://www.cdwater.com.cn/htm/waterbill.html)）家庭用水账单的自定义集成。
@@ -239,3 +241,5 @@
 ## 六、免责声明
 
 本集成通过模拟页面查询流程获取数据，仅用于个人家庭用水信息展示。若自来水公司调整页面结构或接口，可能导致集成失效，需相应更新解析与识别逻辑。百度智能云 OCR 的免费额度与接口政策以百度官方为准。
+# <img src="icon.svg" alt="成都自来水" width="56" valign="middle"> 成都自来水
+

@@ -216,7 +216,7 @@ class ChengduWaterClient:
             payload,
         )
         readings = self._post(
-            "ww/system/0/kgShuifeiCxlingtouTest/listByNearlyYear",
+            "ww/system/0/kgShuifeiCxlingtouTest/listByNearlyYearV2",
             payload,
         )
         overdue = self._post(
@@ -262,7 +262,14 @@ class ChengduWaterClient:
                     "date": date,
                     "month": month,
                     "usage": _float(_first(item.get("amount"), item.get("iChaoJianSL"), 0)),
-                    "cost": _float(_first(item.get("waterFee"), item.get("cost"), item.get("dYingsJSS"), 0)),
+                    "cost": _float(_first(
+                        item.get("ysMoney"),
+                        item.get("nYingShouJE"),
+                        item.get("waterFee"),
+                        item.get("cost"),
+                        item.get("dYingsJSS"),
+                        0,
+                    )),
                 }
             )
 

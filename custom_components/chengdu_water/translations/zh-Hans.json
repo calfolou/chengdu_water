@@ -24,7 +24,8 @@
     },
     "abort": {
       "already_configured": "该微信账号已配置。",
-      "qr_create_failed": "二维码会话创建失败：{error}"
+      "qr_create_failed": "二维码会话创建失败：{error}",
+      "reauth_successful": "微信授权已更新。"
     }
   },
   "options": {

@@ -36,6 +36,13 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._session_id = ""
         self._polling_secret = ""
         self._qr_code_url = ""
+        self._reauth_entry: config_entries.ConfigEntry | None = None
+
+    async def async_step_reauth(
+        self, entry: config_entries.ConfigEntry
+    ) -> ConfigFlowResult:
+        self._reauth_entry = entry
+        return await self.async_step_user()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -113,6 +120,20 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             _LOGGER.warning("Chengdu Water authorization validation failed: %s", err)
                             errors["base"] = "cannot_connect"
                         else:
+                            if self._reauth_entry is not None:
+                                self.hass.config_entries.async_update_entry(
+                                    self._reauth_entry,
+                                    data={
+                                        CONF_OPENID: openid,
+                                        CONF_UTOKEN: utoken,
+                                        "customer_code": customer_code,
+                                    },
+                                )
+                                await self.hass.config_entries.async_reload(
+                                    self._reauth_entry.entry_id
+                                )
+                                return self.async_abort(reason="reauth_successful")
+
                             await self.async_set_unique_id(openid)
                             self._abort_if_unique_id_configured()
                             return self.async_create_entry(

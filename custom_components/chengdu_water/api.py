@@ -200,6 +200,14 @@ class ChengduWaterClient:
         payload = self._post("ww/system/0/wxCustomer/selectBindCusByOpenid", {"id": self.openid})
         return _items(payload)
 
+    def keepalive(self) -> bool:
+        """Call a lightweight authenticated endpoint to keep the server session active."""
+        payload = self._post(
+            "ww/system/0/wxCustomer/selectBindCusByOpenid",
+            {"id": self.openid},
+        )
+        return bool(_items(payload))
+
     def query(self) -> dict[str, Any]:
         customers = self.get_bound_customers()
         if not customers:

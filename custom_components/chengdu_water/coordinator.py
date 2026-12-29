@@ -7,9 +7,14 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import ChengduWaterClient, WaterBillError
+from .api import (
+    ChengduWaterClient,
+    WaterBillAuthError,
+    WaterBillError,
+)
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,6 +39,7 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             name=f"{DOMAIN}_{customer_code or openid}",
             update_interval=timedelta(hours=scan_interval_hours),
         )
+        self.entry = entry
         self.user_number = customer_code
         self._client = ChengduWaterClient(openid, utoken)
 
@@ -42,10 +48,32 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return await self.hass.async_add_executor_job(
                 self._client.query
             )
+        except WaterBillAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except WaterBillError as err:
             raise UpdateFailed(f"查询水费失败: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"查询水费失败: {err}") from err
+
+    async def async_keepalive(self) -> bool:
+        """Run a lightweight authenticated request without refreshing all bill data."""
+        try:
+            return await self.hass.async_add_executor_job(
+                self._client.keepalive
+            )
+        except WaterBillAuthError as err:
+            _LOGGER.warning("Chengdu Water keepalive authorization failed: %s", err)
+            self.hass.async_create_task(
+                self.hass.config_entries.flow.async_init(
+                    "chengdu_water",
+                    context={"source": "reauth"},
+                    data=self.entry,
+                )
+            )
+            return False
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Chengdu Water keepalive failed: %s", err)
+            return False
 
 
 ChengduWaterConfigEntry = ConfigEntry[ChengduWaterCoordinator]

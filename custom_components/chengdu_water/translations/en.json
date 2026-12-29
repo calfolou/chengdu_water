@@ -24,7 +24,8 @@
     },
     "abort": {
       "already_configured": "This WeChat account is already configured.",
-      "qr_create_failed": "Could not create a QR login session: {error}"
+      "qr_create_failed": "Could not create a QR login session: {error}",
+      "reauth_successful": "WeChat authorization has been updated."
     }
   },
   "options": {

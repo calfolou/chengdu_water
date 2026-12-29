@@ -3,31 +3,22 @@
     "step": {
       "user": {
         "title": "Chengdu Water",
-        "description": "Scan the WeChat QR code to sign in to the Chengdu Water query platform.",
-        "data": {}
-      },
-      "qr": {
-        "title": "WeChat QR authorization",
-        "description": "Scan the QR code below with WeChat:\n\n![Chengdu Water login QR code]({qr_code_url})\n\nAfter confirming the sign-in on your phone, select \"I have finished scanning\".",
+        "description": "Enter your Tianfu Citizen Cloud credentials to authorize access to Chengdu Water.",
         "data": {
-          "confirm_scan": "I have finished scanning"
+          "username": "Tianfu Citizen Cloud username",
+          "password": "Password"
         }
       }
     },
     "error": {
-      "qr_create_failed": "Could not create a QR login session.",
-      "qr_poll_failed": "Could not check the QR login status.",
-      "qr_incomplete": "The authorization did not return complete login information.",
-      "qr_waiting": "Waiting for WeChat authorization.",
-      "qr_scanned": "QR code scanned. Confirm authorization on your phone.",
-      "qr_expired": "The QR code expired. Add the integration again.",
-      "not_bound": "No water customer is bound to this WeChat account.",
-      "cannot_connect": "Unable to reach the water bill service."
+      "invalid_auth": "The Tianfu Citizen Cloud username or password was rejected.",
+      "captcha_required": "The SSO requires a captcha. Complete the login in a browser and try again.",
+      "not_bound": "No water customer is bound to this SSO account.",
+      "cannot_connect": "Unable to connect or complete SSO authorization."
     },
     "abort": {
-      "already_configured": "This WeChat account is already configured.",
-      "qr_create_failed": "Could not create a QR login session: {error}",
-      "reauth_successful": "WeChat authorization has been updated."
+      "already_configured": "This SSO account is already configured.",
+      "reauth_successful": "SSO authorization has been updated."
     }
   },
   "options": {

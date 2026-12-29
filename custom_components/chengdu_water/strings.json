@@ -3,31 +3,22 @@
     "step": {
       "user": {
         "title": "成都自来水",
-        "description": "请使用微信扫码登录成都市自来水查询平台。",
-        "data": {}
-      },
-      "qr": {
-        "title": "微信扫码授权",
-        "description": "请使用微信扫描下方二维码登录：\n\n![成都市自来水登录二维码]({qr_code_url})\n\n扫码并确认后，点击“我已完成扫码”。",
+        "description": "请输入天府市民云账号和密码，集成将通过市民云登录并获取水费查询授权。",
         "data": {
-          "confirm_scan": "我已完成扫码"
+          "username": "天府市民云账号",
+          "password": "密码"
         }
       }
     },
     "error": {
-      "qr_create_failed": "二维码会话创建失败，请稍后重试。",
-      "qr_poll_failed": "无法查询扫码状态，请稍后重试。",
-      "qr_incomplete": "授权未返回完整登录信息，请刷新后重试。",
-      "qr_waiting": "等待微信扫码授权。",
-      "qr_scanned": "已扫码，请在手机上确认授权。",
-      "qr_expired": "二维码已过期，请重新添加集成。",
-      "not_bound": "当前微信未绑定用水户号，请先在成水查询交费页面绑定。",
-      "cannot_connect": "无法连接到水费查询服务，请稍后重试."
+      "invalid_auth": "天府市民云用户名或密码无效。",
+      "captcha_required": "市民云要求验证码。请先在浏览器中完成市民云登录验证，再重试。",
+      "not_bound": "当前市民云账号未绑定用水户号，请先在成水查询交费页面绑定。",
+      "cannot_connect": "无法连接或无法完成市民云授权，请稍后重试。"
     },
     "abort": {
-      "already_configured": "该微信账号已配置。",
-      "qr_create_failed": "二维码会话创建失败：{error}",
-      "reauth_successful": "微信授权已更新。"
+      "already_configured": "该市民云账号已配置。",
+      "reauth_successful": "市民云授权已更新。"
     }
   },
   "options": {

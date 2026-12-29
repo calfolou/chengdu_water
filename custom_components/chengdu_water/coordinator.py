@@ -16,7 +16,7 @@ from .api import (
     WaterBillAuthError,
     WaterBillError,
 )
-from .const import DOMAIN
+from .const import CONF_OPENID, CONF_UTOKEN, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +96,8 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         entry: ConfigEntry,
         openid: str,
         utoken: str,
+        username: str,
+        password: str,
         customer_code: str,
         scan_interval_hours: int,
     ) -> None:
@@ -108,7 +110,12 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.entry = entry
         self.user_number = customer_code
-        self._client = ChengduWaterClient(openid, utoken)
+        self._client = ChengduWaterClient(
+            openid,
+            utoken,
+            username,
+            password,
+        )
         self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._reauth_started = False
 
@@ -125,13 +132,34 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         entry_id = self.entry.entry_id
         self.hass.async_create_task(
             self.hass.config_entries.flow.async_init(
-                "chengdu_water",
+                DOMAIN,
                 context={"source": "reauth", "entry_id": entry_id},
                 data=dict(self.entry.data),
             )
         )
 
+    def _persist_refreshed_auth(self) -> None:
+        """Store SSO tokens if the client refreshed an expired authorization."""
+        if (
+            self.entry.data.get(CONF_OPENID) == self._client.openid
+            and self.entry.data.get(CONF_UTOKEN) == self._client.utoken
+        ):
+            return
+        self.hass.config_entries.async_update_entry(
+            self.entry,
+            data={
+                **self.entry.data,
+                CONF_OPENID: self._client.openid,
+                CONF_UTOKEN: self._client.utoken,
+            },
+        )
+
     async def _async_update_data(self) -> dict[str, Any]:
+        if self._reauth_started:
+            cached = await self._store.async_load()
+            if isinstance(cached, dict) and cached:
+                return cached
+
         try:
             data = await self.hass.async_add_executor_job(
                 self._client.query
@@ -155,23 +183,8 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"查询水费失败: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"查询水费失败: {err}") from err
-
-    async def async_keepalive(self) -> bool:
-        """Run a lightweight authenticated request without refreshing all bill data."""
-        try:
-            active = await self.hass.async_add_executor_job(
-                self._client.keepalive
-            )
-            if active:
-                self._reauth_started = False
-            return active
-        except WaterBillAuthError as err:
-            _LOGGER.warning("Chengdu Water keepalive authorization failed: %s", err)
-            self._start_reauth()
-            return False
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Chengdu Water keepalive failed: %s", err)
-            return False
+        finally:
+            self._persist_refreshed_auth()
 
 
 ChengduWaterConfigEntry = ConfigEntry[ChengduWaterCoordinator]

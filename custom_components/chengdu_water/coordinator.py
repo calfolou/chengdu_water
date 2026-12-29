@@ -1,7 +1,7 @@
 """Data update coordinator for the Chengdu Water integration."""
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -19,6 +19,64 @@ from .api import (
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _merge_history(
+    data: dict[str, Any], cached: Any
+) -> dict[str, Any]:
+    """Keep previously fetched daily readings and rebuild all monthly totals."""
+    readings_by_date: dict[str, dict[str, Any]] = {}
+    sources = (
+        cached.get("readings", []) if isinstance(cached, dict) else [],
+        data.get("readings", []),
+    )
+    for readings in sources:
+        if not isinstance(readings, list):
+            continue
+        for reading in readings:
+            if not isinstance(reading, dict):
+                continue
+            date = reading.get("date")
+            if not isinstance(date, str):
+                continue
+            try:
+                datetime.strptime(date, "%Y-%m-%d")
+                usage = float(reading.get("usage", 0))
+                cost = float(reading.get("cost", 0))
+            except (TypeError, ValueError):
+                continue
+            readings_by_date[date] = {
+                "date": date,
+                "month": date[:7],
+                "usage": usage,
+                "cost": cost,
+            }
+
+    all_readings = sorted(
+        readings_by_date.values(), key=lambda reading: reading["date"], reverse=True
+    )
+    monthly: dict[str, dict[str, Any]] = {}
+    for reading in all_readings:
+        month = reading["month"]
+        entry = monthly.setdefault(
+            month, {"usage": 0.0, "cost": 0.0, "readings": []}
+        )
+        entry["usage"] = round(entry["usage"] + reading["usage"], 3)
+        entry["cost"] = round(entry["cost"] + reading["cost"], 2)
+        entry["readings"].append(
+            {
+                "date": reading["date"],
+                "usage": reading["usage"],
+                "cost": reading["cost"],
+            }
+        )
+
+    data["readings"] = all_readings
+    data["monthly"] = {
+        month: monthly[month] for month in sorted(monthly, reverse=True)
+    }
+    data["latest"] = all_readings[0] if all_readings else None
+    return data
 
 
 class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -71,6 +129,8 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._client.query
             )
             self._reauth_started = False
+            cached = await self._store.async_load()
+            data = _merge_history(data, cached)
             await self._store.async_save(data)
             return data
         except WaterBillAuthError as err:

@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.storage import Store
 
 from .api import (
     ChengduWaterClient,
@@ -42,13 +43,45 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.entry = entry
         self.user_number = customer_code
         self._client = ChengduWaterClient(openid, utoken)
+        self._store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self._reauth_started = False
+
+    async def async_load_cached_data(self) -> None:
+        """Restore the last successful bill data for a restart or reauthorization."""
+        cached = await self._store.async_load()
+        if isinstance(cached, dict) and cached:
+            self.async_set_updated_data(cached)
+
+    def _start_reauth(self) -> None:
+        if self._reauth_started:
+            return
+        self._reauth_started = True
+        entry_id = self.entry.entry_id
+        self.hass.async_create_task(
+            self.hass.config_entries.flow.async_init(
+                "chengdu_water",
+                context={"source": "reauth", "entry_id": entry_id},
+                data=dict(self.entry.data),
+            )
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
-            return await self.hass.async_add_executor_job(
+            data = await self.hass.async_add_executor_job(
                 self._client.query
             )
+            self._reauth_started = False
+            await self._store.async_save(data)
+            return data
         except WaterBillAuthError as err:
+            cached = await self._store.async_load()
+            if isinstance(cached, dict) and cached:
+                self._start_reauth()
+                _LOGGER.warning(
+                    "Chengdu Water authorization expired; continuing with cached data: %s",
+                    err,
+                )
+                return cached
             raise ConfigEntryAuthFailed(str(err)) from err
         except WaterBillError as err:
             raise UpdateFailed(f"查询水费失败: {err}") from err
@@ -58,19 +91,15 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_keepalive(self) -> bool:
         """Run a lightweight authenticated request without refreshing all bill data."""
         try:
-            return await self.hass.async_add_executor_job(
+            active = await self.hass.async_add_executor_job(
                 self._client.keepalive
             )
+            if active:
+                self._reauth_started = False
+            return active
         except WaterBillAuthError as err:
             _LOGGER.warning("Chengdu Water keepalive authorization failed: %s", err)
-            entry_id = self.entry.entry_id
-            self.hass.async_create_task(
-                self.hass.config_entries.flow.async_init(
-                    "chengdu_water",
-                    context={"source": "reauth", "entry_id": entry_id},
-                    data=dict(self.entry.data),
-                )
-            )
+            self._start_reauth()
             return False
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Chengdu Water keepalive failed: %s", err)

@@ -39,6 +39,7 @@ async def async_setup_entry(
         str(entry.data.get("customer_code", "")),
         scan_interval,
     )
+    await coordinator.async_load_cached_data()
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator

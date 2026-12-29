@@ -310,6 +310,9 @@ class ChengduWaterClient:
             raise WaterBillInvalidCredentialsError(
                 "市民云用户名或密码错误，或登录需要验证码"
             )
+        # The PC app appends /#/tfyhome; the slash remains in its code query.
+        if not oauth_code.endswith("/"):
+            oauth_code += "/"
 
         token_data = _unwrap(
             self._post(

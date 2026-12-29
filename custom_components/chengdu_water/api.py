@@ -201,14 +201,27 @@ class ChengduWaterClient:
 
         response.raise_for_status()
 
-        if isinstance(parsed, dict) or isinstance(parsed, list):
-            return parsed
-        if isinstance(parsed, str):
-            text = parsed.strip()
+        if isinstance(parsed, (dict, list)):
+            result = parsed
+        else:
+            if isinstance(parsed, str):
+                text = parsed.strip()
+            if not text:
+                raise WaterBillQueryError("水费接口返回空响应")
+            result = _aes_decrypt(text)
 
-        if isinstance(text, str) and text:
-            return _aes_decrypt(text)
-        raise WaterBillQueryError("水费接口返回空响应")
+        if isinstance(result, dict):
+            status = result.get("status")
+            if status is not None and str(status) != "0":
+                message = result.get("msg") or result.get("message")
+                if str(status) in ("100", "101"):
+                    raise WaterBillSessionExpiredError(
+                        message or "水务平台授权已失效"
+                    )
+                raise WaterBillQueryError(
+                    message or f"水费接口返回错误状态: {status}"
+                )
+        return result
 
     def login(self) -> None:
         """Exchange city SSO credentials for a water-platform authorization."""
@@ -310,7 +323,10 @@ class ChengduWaterClient:
         openid = str(token_data.get("openId") or token_data.get("openid") or "")
         utoken = str(token_data.get("token") or token_data.get("utoken") or "")
         if not openid or not utoken:
-            raise WaterBillAuthError("市民云登录未返回完整水务平台授权")
+            fields = ", ".join(sorted(token_data))
+            raise WaterBillAuthError(
+                f"市民云登录未返回完整水务平台授权（响应字段: {fields or '无'}）"
+            )
         self.openid = openid
         self.utoken = utoken
 

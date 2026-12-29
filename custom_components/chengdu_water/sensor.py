@@ -113,7 +113,7 @@ class PrepaidBalanceSensor(ChengduWaterEntity):
 
 
 class MeterReadingDateSensor(ChengduWaterEntity):
-    """Latest meter reading date (抄表时间) and all readings."""
+    """Latest meter reading date (抄表时间) and historical bill details."""
 
     _attr_icon = "mdi:calendar-clock"
 

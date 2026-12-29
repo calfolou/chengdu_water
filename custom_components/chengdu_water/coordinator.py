@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 def _merge_history(
     data: dict[str, Any], cached: Any
 ) -> dict[str, Any]:
-    """Keep previously fetched daily readings and rebuild all monthly totals."""
+    """Keep bill detail records and monthly summaries as separate histories."""
     readings_by_date: dict[str, dict[str, Any]] = {}
     sources = (
         cached.get("readings", []) if isinstance(cached, dict) else [],
@@ -55,25 +55,33 @@ def _merge_history(
     all_readings = sorted(
         readings_by_date.values(), key=lambda reading: reading["date"], reverse=True
     )
-    monthly: dict[str, dict[str, Any]] = {}
-    for reading in all_readings:
-        month = reading["month"]
-        entry = monthly.setdefault(
-            month, {"usage": 0.0, "cost": 0.0, "readings": []}
-        )
-        entry["usage"] = round(entry["usage"] + reading["usage"], 3)
-        entry["cost"] = round(entry["cost"] + reading["cost"], 2)
-        entry["readings"].append(
-            {
-                "date": reading["date"],
-                "usage": reading["usage"],
-                "cost": reading["cost"],
+    monthly_by_month: dict[str, dict[str, Any]] = {}
+    monthly_sources = (
+        cached.get("monthly", {}) if isinstance(cached, dict) else {},
+        data.get("monthly", {}),
+    )
+    for monthly in monthly_sources:
+        if not isinstance(monthly, dict):
+            continue
+        for month, summary in monthly.items():
+            if not isinstance(month, str) or not isinstance(summary, dict):
+                continue
+            try:
+                datetime.strptime(month, "%Y-%m")
+                usage = float(summary.get("usage", 0))
+                cost = float(summary.get("cost", 0))
+            except (TypeError, ValueError):
+                continue
+            monthly_by_month[month] = {
+                **summary,
+                "usage": usage,
+                "cost": cost,
             }
-        )
 
     data["readings"] = all_readings
     data["monthly"] = {
-        month: monthly[month] for month in sorted(monthly, reverse=True)
+        month: monthly_by_month[month]
+        for month in sorted(monthly_by_month, reverse=True)
     }
     data["latest"] = all_readings[0] if all_readings else None
     return data

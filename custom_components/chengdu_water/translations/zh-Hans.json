@@ -9,7 +9,9 @@
       "qr": {
         "title": "微信扫码授权",
         "description": "请使用微信扫描下方二维码登录：\n\n![成都市自来水登录二维码]({qr_code_url})\n\n扫码并确认后，点击“我已完成扫码”。",
-        "data": {}
+        "data": {
+          "confirm_scan": "我已完成扫码"
+        }
       }
     },
     "error": {

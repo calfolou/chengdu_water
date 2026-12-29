@@ -9,7 +9,9 @@
       "qr": {
         "title": "WeChat QR authorization",
         "description": "Scan the QR code below with WeChat:\n\n![Chengdu Water login QR code]({qr_code_url})\n\nAfter confirming the sign-in on your phone, select \"I have finished scanning\".",
-        "data": {}
+        "data": {
+          "confirm_scan": "I have finished scanning"
+        }
       }
     },
     "error": {

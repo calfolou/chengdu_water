@@ -63,11 +63,12 @@ class ChengduWaterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         except WaterBillAuthError as err:
             _LOGGER.warning("Chengdu Water keepalive authorization failed: %s", err)
+            entry_id = self.entry.entry_id
             self.hass.async_create_task(
                 self.hass.config_entries.flow.async_init(
                     "chengdu_water",
-                    context={"source": "reauth"},
-                    data=self.entry,
+                    context={"source": "reauth", "entry_id": entry_id},
+                    data=dict(self.entry.data),
                 )
             )
             return False

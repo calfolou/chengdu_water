@@ -39,9 +39,15 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._reauth_entry: config_entries.ConfigEntry | None = None
 
     async def async_step_reauth(
-        self, entry: config_entries.ConfigEntry
+        self, entry_data: dict[str, Any]
     ) -> ConfigFlowResult:
-        self._reauth_entry = entry
+        del entry_data
+        entry_id = self.context.get("entry_id")
+        self._reauth_entry = (
+            self.hass.config_entries.async_get_entry(entry_id)
+            if entry_id
+            else None
+        )
         return await self.async_step_user()
 
     async def async_step_user(
@@ -79,7 +85,7 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     self._polling_secret,
                 )
             except Exception as err:
-                _LOGGER.warning("Failed to poll Chengdu Water QR status: %s", err)
+                _LOGGER.exception("Failed to poll Chengdu Water QR status")
                 errors["base"] = "qr_poll_failed"
             else:
                 status = str(
@@ -117,7 +123,9 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             errors["base"] = "not_bound"
                             _LOGGER.warning("Chengdu Water account not bound: %s", err)
                         except Exception as err:
-                            _LOGGER.warning("Chengdu Water authorization validation failed: %s", err)
+                            _LOGGER.exception(
+                                "Chengdu Water authorization validation failed"
+                            )
                             errors["base"] = "cannot_connect"
                         else:
                             if self._reauth_entry is not None:
@@ -153,7 +161,11 @@ class ChengduWaterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="qr",
-            data_schema=vol.Schema({}),
+            data_schema=vol.Schema(
+                {
+                    vol.Required("confirm_scan", default=False): bool,
+                }
+            ),
             description_placeholders={"qr_code_url": self._qr_code_url},
             errors=errors,
         )

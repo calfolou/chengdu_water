@@ -169,16 +169,17 @@ class ChengduWaterClient:
         self,
         path: str,
         payload: dict[str, Any],
-        *,
-        include_auth: bool = True,
     ) -> Any:
         headers = {
             "Content-Type": "application/json;charset=UTF-8",
             "Channel": CHANNEL,
             "TraceId": str(uuid4()),
+            "authorization": self.utoken,
         }
-        if include_auth:
-            headers.update({"Utoken": self.utoken, "OpenId": self.openid})
+        if self.utoken:
+            headers["Utoken"] = self.utoken
+        if self.openid:
+            headers["openid"] = self.openid
         response = self.session.post(
             f"{API_BASE_URL}{path}",
             headers=headers,
@@ -310,15 +311,13 @@ class ChengduWaterClient:
             raise WaterBillInvalidCredentialsError(
                 "市民云用户名或密码错误，或登录需要验证码"
             )
-        # The PC app appends /#/tfyhome; the slash remains in its code query.
-        if not oauth_code.endswith("/"):
-            oauth_code += "/"
+        # The PC app truncates the callback query value to six characters.
+        oauth_code = oauth_code[:6]
 
         token_data = _unwrap(
             self._post(
-                "ww/system/0/wxInfo/getOpenidV2",
-                {"id": oauth_code},
-                include_auth=False,
+                "ww/system/0/tfsmyUser/saveTFSMYUser",
+                {"code": oauth_code},
             )
         )
         if not isinstance(token_data, dict):
